@@ -7,7 +7,7 @@ Parquet file at `data/<year>/<YYYY-MM-DD>.parquet`.
 ## The two update paths
 
 ```text
-Daily workflow (automatic, Sunday-Thursday after market close)
+Daily workflow (automatic, Sunday-Friday after market close)
   -> scrape_floorsheets.py
   -> check the latest archived date and catch up through today
   -> write/replace data/<year>/<date>.parquet
@@ -40,7 +40,7 @@ accepting any rows.
 ## Daily: keep the archive current
 
 The **Daily Floorsheet Scrape** workflow runs at 15:45 Nepal time (UTC
-10:00), Sunday through Thursday, after the market closes. With no date
+10:00), Sunday through Friday, after the market closes. With no date
 provided, the script finds the latest valid `data/<year>/<date>.parquet` and
 checks each calendar date after it through today, skipping Fridays and
 Saturdays. It validates each day's data before writing; if the API data is
