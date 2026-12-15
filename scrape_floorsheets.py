@@ -193,7 +193,7 @@ def check_completeness(result: dict) -> tuple[bool, list[str]]:
 
 
 def is_nepse_trading_day(value: date) -> bool:
-    """NEPSE trades Sunday through Thursday."""
+    """NEPSE trades Sunday through Friday."""
     return value.weekday() not in (5)
 
 
