@@ -8,23 +8,23 @@ Parquet file at `data/<year>/<YYYY-MM-DD>.parquet`.
 
 ```text
 Daily workflow (automatic, Sunday-Thursday after market close)
-  -> scripts/scrape_daily.py
-  -> fetch and validate that day's trades
+  -> scrape_floorsheets.py
+  -> check the latest archived date and catch up through today
   -> write/replace data/<year>/<date>.parquet
   -> commit the file to the repository
 
 Historical workflow (manual, for gaps, corrections, or initial loading)
-  -> scripts/scrape_historical.py
+  -> scrape_floorsheets.py --start ... --end ...
   -> walk an inclusive start/end date range
   -> fetch and validate each trading day
   -> commit successful files and a failure log
 ```
 
-Both scripts use `scraper/floorsheet_lib.py` for API pagination, retrying,
-date checks, completeness checks, and Parquet conversion. The API returns at
-most 100 records per page, so the library fetches all pages for each date.
+The single `scrape_floorsheets.py` file contains the API client, pagination,
+retrying, date checks, completeness checks, and Parquet conversion. The API
+returns at most 100 records per page, so the script fetches all pages for each date.
 The API expects unpadded dates internally and may substitute a different
-date outside its supported range; the library checks `businessDate` before
+date outside its supported range; the script checks `businessDate` before
 accepting any rows.
 
 ## What each file does
@@ -33,20 +33,18 @@ accepting any rows.
 | --- | --- |
 | `.github/workflows/daily-scrape.yml` | Runs the daily job on a schedule; also supports a manual one-date run. |
 | `.github/workflows/historical-scrape.yml` | Manual date-range backfill, with controls for overwriting and request concurrency. |
-| `scripts/scrape_daily.py` | Fetches one date (today in Nepal time by default), retries incomplete results, and writes one Parquet file. |
-| `scripts/scrape_historical.py` | Fetches a range one date at a time; retries failures and can skip files that already exist. |
-| `scraper/floorsheet_lib.py` | Shared API client, pagination, validation, trading-calendar, and Parquet helpers. |
+| `scrape_floorsheets.py` | Unified daily catch-up, one-date scrape, and historical range scraper. |
 | `data/<year>/<date>.parquet` | The archived trade rows, partitioned by year and date. |
 | `requirements.txt` | Python packages needed by the scrapers. |
 
 ## Daily: keep the archive current
 
 The **Daily Floorsheet Scrape** workflow runs at 15:45 Nepal time (UTC
-10:00), Sunday through Thursday, after the market closes. It fetches that
-date, checks that the records match the API totals, then commits the Parquet
-file. Friday and Saturday are not trading days. If the API data is not ready
-or validation fails, the script retries and the workflow fails without
-committing an incomplete result.
+10:00), Sunday through Thursday, after the market closes. With no date
+provided, the script finds the latest valid `data/<year>/<date>.parquet` and
+checks each calendar date after it through today, skipping Fridays and
+Saturdays. It validates each day's data before writing; if the API data is
+not ready or validation fails, it retries and the workflow fails.
 
 To rerun one date, open **Actions → Daily Floorsheet Scrape → Run workflow**
 and enter the date as `YYYY-MM-DD`. Leaving the date empty uses today's date
@@ -73,16 +71,17 @@ weren't saved. The failure log is replaced on each run and removed when all
 dates succeed. Dates with no trades or outside the API's available range do
 not produce Parquet files.
 
-For local runs, install `requirements.txt` and use the same scripts:
+For local runs, install `requirements.txt` and use the same script:
 
 ```bash
 python -m pip install -r requirements.txt
-python scripts/scrape_daily.py --date 2026-08-27
-python scripts/scrape_historical.py --start 2024-01-01 --end 2024-12-31 --skip-existing
+python scrape_floorsheets.py
+python scrape_floorsheets.py --date 2026-08-27
+python scrape_floorsheets.py --start 2024-01-01 --end 2024-12-31 --skip-existing
 ```
 
 The API can silently substitute another date when a requested date is outside
-its available range. The scraper checks the returned `businessDate` and
+its available range. The script checks the returned `businessDate` and
 refuses to save mismatched data.
 
 ## Querying the archive

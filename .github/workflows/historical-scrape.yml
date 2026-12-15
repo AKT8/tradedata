@@ -52,7 +52,7 @@ jobs:
           if [ "$SKIP_EXISTING" = "true" ]; then
             SKIP_FLAG="--skip-existing"
           fi
-          python scripts/scrape_historical.py \
+          python scrape_floorsheets.py \
             --start "$START_DATE" \
             --end "$END_DATE" \
             --workers "$WORKERS" \

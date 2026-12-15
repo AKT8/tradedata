@@ -64,9 +64,9 @@ jobs:
           SCRAPE_DATE: ${{ inputs.date }}
         run: |
           if [ -n "$SCRAPE_DATE" ]; then
-            python scripts/scrape_daily.py --date "$SCRAPE_DATE"
+            python scrape_floorsheets.py --date "$SCRAPE_DATE"
           else
-            python scripts/scrape_daily.py
+            python scrape_floorsheets.py
           fi
 
       - name: Commit if there's new data
