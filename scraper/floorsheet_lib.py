@@ -256,7 +256,7 @@ def check_completeness(result: dict) -> tuple[bool, list[str]]:
 
 def is_nepse_trading_day(d: date) -> bool:
     """NEPSE trades Sunday-Thursday; Friday and Saturday are the weekend."""
-    return d.weekday() != 5  # Saturday
+    return d.weekday() not in (4, 5)  # Friday and Saturday
 
 
 def daterange(start: date, end: date):
