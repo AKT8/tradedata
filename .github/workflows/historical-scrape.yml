@@ -1,7 +1,6 @@
 name: Historical Floorsheet Backfill
 
-# Manual only — trigger for bounded chunks (e.g. one calendar year at a time)
-# to keep commit sizes and request volume reasonable.
+# Manual only: use for missing dates or to refresh a bounded date range.
 on:
   workflow_dispatch:
     inputs:
@@ -23,7 +22,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: historical-scrape
+  group: floorsheet-data
   cancel-in-progress: false
 
 jobs:
@@ -41,26 +40,45 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Run historical backfill
+        id: backfill
+        continue-on-error: true
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+          WORKERS: ${{ inputs.workers }}
+          SKIP_EXISTING: ${{ inputs.skip_existing }}
         run: |
           SKIP_FLAG=""
-          if [ "${{ github.event.inputs.skip_existing }}" = "true" ]; then
+          if [ "$SKIP_EXISTING" = "true" ]; then
             SKIP_FLAG="--skip-existing"
           fi
           python scripts/scrape_historical.py \
-            --start "${{ github.event.inputs.start_date }}" \
-            --end "${{ github.event.inputs.end_date }}" \
-            --workers "${{ github.event.inputs.workers }}" \
+            --start "$START_DATE" \
+            --end "$END_DATE" \
+            --workers "$WORKERS" \
             $SKIP_FLAG
 
       - name: Commit backfilled data (single commit for the whole run)
+        if: ${{ !cancelled() }}
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
         run: |
           git config user.name "floorsheet-bot"
           git config user.email "actions@github.com"
-          git add data/
-          git add backfill_failures.txt 2>/dev/null || true
+          git add -A data/
+          if [ -e backfill_failures.txt ] || git ls-files --error-unmatch backfill_failures.txt >/dev/null 2>&1; then
+            git add -A -- backfill_failures.txt
+          fi
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Backfill floorsheet: ${{ github.event.inputs.start_date }} to ${{ github.event.inputs.end_date }}"
+            git commit -m "Backfill floorsheet: $START_DATE to $END_DATE"
             git push
           fi
+
+      - name: Mark incomplete backfill as failed
+        if: steps.backfill.outcome == 'failure'
+        run: |
+          echo "Some dates failed. Successful dates and the failure log were committed; rerun the range to retry."
+          exit 1

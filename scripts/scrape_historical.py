@@ -357,7 +357,7 @@ def main():
 
         with open(
             FAILURES_LOG,
-            "a",
+            "w",
             encoding="utf-8",
         ) as f:
 
@@ -366,6 +366,9 @@ def main():
                 f.write(
                     iso + "\n"
                 )
+    elif os.path.exists(FAILURES_LOG):
+
+        os.remove(FAILURES_LOG)
 
     return 0 if fail_count == 0 else 1
 
